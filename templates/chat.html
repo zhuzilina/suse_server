@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>智能ai对话 python学习平台 ~Wow~Python~</title>
+
+    <link rel="stylesheet" href="../static/element-ui/lib/theme-chalk/index.css">
+    <link rel="stylesheet" href="../static/css/chat-style.css">
+
+    <script src="../static/js/config.js"></script>
+    <script src="../static/js/vue.js"></script>
+    <script src="../static/element-ui/lib/index.js"></script>
+    <script src="../static/marked/marked.min.js"></script>
+    <script src="../static/dompurify/dist/purify.min.js"></script>
+    <script src="../static/axios/dist/axios.js"></script>
+    <script src="../static/js/modules/UserMethods.js"></script>
+    <script src="../static/js/modules/ModelUtils.js"></script>
+    <script src="../static/js/modules/PageUtils.js"></script>
+    <script src="../static/js/modules/Chat.js"></script>
+
+</head>
+
+<body>
+<div id="app">
+    <div class="layout">
+
+        <!-- 左侧历史对话 -->
+        <div class="history-panel">
+            <div class="history-header">
+                <el-button type="primary" icon="el-icon-plus" size="mini" @click="newChat" style="width:100%">
+                    新聊天
+                </el-button>
+            </div>
+            <div class="history-list">
+                <el-menu class="el-menu-vertical-demo" :default-active="String(parent_id)">
+                    <el-menu-item
+                            v-for="chat in sortedChatHistory"
+                            :key="chat.id"
+                            :index="String(chat.id)"
+                            @click="loadMsg(chat.id,chat.conversation_id)"
+                    >
+                        <div class="history-item-container">
+                            <el-tooltip class="item" effect="dark" :content="chat.question" placement="right">
+                                <span class="chat-title">[[ chat.question ]]</span>
+                            </el-tooltip>
+
+                            <el-dropdown trigger="click" @command="handleCommand($event, chat.id)">
+                                <span class="el-dropdown-link" @click.stop>
+                                    <i class="el-icon-more more-icon"></i>
+                                </span>
+                                <el-dropdown-menu slot="dropdown">
+                                    <el-dropdown-item command="delete" icon="el-icon-delete" style="color: #F56C6C;">
+                                        删除
+                                    </el-dropdown-item>
+                                </el-dropdown-menu>
+                            </el-dropdown>
+                        </div>
+                    </el-menu-item>
+                </el-menu>
+            </div>
+
+            <div class="user-profile-container">
+                <el-popover
+                    placement="top-start"
+                    width="200"
+                    trigger="click"> <div style="text-align: center; padding: 10px 0;">
+                        <el-avatar :size="60" @click.native="changeAvatar" :src="avatar"></el-avatar>
+                        <h3 style="margin: 10px 0;">[[ username ]]</h3>
+                        <hr style="border: none; border-top: 1px solid #eee; margin: 10px 0;">
+
+                        <el-button type="text" icon="el-icon-key" style="color: #409EFF;" @click="changePasswordDialogVisible = true">修改密码</el-button>
+                        <br>
+                        <el-button type="text" icon="el-icon-back" style="color: #F56C6C;" @click="logOut">退出登录</el-button>
+                    </div>
+                    <div slot="reference" class="user-profile">
+                        <el-avatar
+                            :size="50"
+                            :src="avatar">
+                        </el-avatar>
+                        <span class="username-text">[[ username || '未登录' ]]</span>
+                        <i class="el-icon-arrow-up" style="margin-left: auto; color: #999; font-size: 12px; margin-right: 10px;"></i>
+                    </div>
+                </el-popover>
+            </div>
+        </div>
+
+        <!-- 右侧聊天窗口（原功能保持不变） -->
+        <div id="chat-container">
+
+            <div class="chat-toolbar">
+                <div class="toolbar-left">
+                    <el-switch
+                        v-model="isStream"
+                        active-text="流式对话"
+                        inactive-text="普通对话">
+                    </el-switch>
+                </div>
+
+                <div class="toolbar-center" style="display: flex; align-items: center; gap: 15px;">
+                    <el-select v-model="currentModel" placeholder="请选择模型" size="small" style="width: 220px;">
+                        <template slot="prefix">
+                            <img v-if="getSelectedIcon()" :src="getSelectedIcon()"
+                                 style="width: 18px; height: 18px; vertical-align: middle; margin-top: 7px;">
+                        </template>
+                        <el-option
+                            v-for="item in models"
+                            :key="item.code"
+                            :label="item.code"
+                            :value="item.code">
+                            <div style="display: flex; align-items: center; justify-content: space-between;">
+                                <div style="display: flex; align-items: center;">
+                                    <img :src="item.fullIcon" style="width: 16px; height: 16px; margin-right: 8px;">
+                                    <span>[[ item.code ]]</span>
+                                </div>
+                                <el-tag size="mini" :type="item.method === 'online' ? 'success' : 'info'">
+                                    [[ item.method ==='online' ? '在线模型':'本地模型']]
+                                </el-tag>
+                            </div>
+                        </el-option>
+                    </el-select>
+
+                </div>
+                <div class="toolbar-right" style="display: flex; gap: 10px;">
+                    <el-button
+                        class="lingma-ai-btn"
+                        @click="goToPythonLearn">
+                        <!-- 替换为img标签，绑定Vue动态src路径 -->
+                        <img
+                            :src="serverUrl + 'static/images/icons/pythonLearn.png'"
+                            class="python-icon"
+                            alt="Python学习">
+                        <span>灵码AI</span>
+                    </el-button>
+                </div>
+            </div>
+
+            <div id="messages">
+                <div v-for="(msg, index) in messages"
+                     :key="index"
+                     class="message"
+                     :class="msg.role">
+
+                    <template v-if="msg.role === 'assistant'">
+                        <div class="think-container"
+                             v-if="msg.status === 'thinking' || msg.think"
+                             :class="{
+                                'is-collapsed': msg.isCollapsed !== false,
+                                'no-content': !msg.think // 当没有思考文字时，添加此类
+                             }">
+
+                            <div class="think-title" @click="msg.think ? $set(msg, 'isCollapsed', !msg.isCollapsed) : null">
+                                <i :class="isThinking(msg) ? 'el-icon-loading' : 'el-icon-cpu'"></i>
+                                <span>[[ isThinking(msg) ? '正在思考...' : '深度思考' ]]</span>
+                                <i v-if="msg.think" class="el-icon-arrow-down toggle-icon"></i>
+                            </div>
+
+                            <div class="think-content" v-if="msg.think">
+                                [[ msg.think ]]
+                            </div>
+                        </div>
+
+                        <div v-if="msg.content && msg.content !== 'AI正在思考'"
+                             class="content-text"
+                             v-html="renderMarkdown(msg.content)">
+                        </div>
+                    </template>
+
+                    <template v-else>
+                        <div v-html="renderMarkdown(msg.content)"></div>
+                    </template>
+                </div>
+            </div>
+
+            <div id="input-area">
+                <div class="input-wrapper">
+                    <el-input
+                            type="textarea"
+                            v-model="content"
+                            :rows="2"
+                            placeholder="输入消息..."
+                            @keydown.enter.native.prevent="handleSend"
+                    ></el-input>
+                    <el-button type="primary" style="height: 53px" @click="handleSend">
+                        发送
+                    </el-button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+<!--    修改头像的逻辑-->
+    <input
+        type="file"
+        ref="avatarInput"
+        style="display: none;"
+        accept="image/*"
+        @change="handleChangeAvatar"
+    >
+
+    <el-dialog
+        title="用户信息"
+        :visible.sync="changeAvatarDialogVisible"
+        width="350px"
+        center>
+        <div style="text-align: center;">
+            <el-avatar :size="120" :src="chooseAvatar || avatar" style="border: 2px solid #409EFF"></el-avatar>
+
+            <div style="margin-top: 20px;">
+                <p style="font-weight: bold; font-size: 16px; margin-bottom: 5px;">[[ username ]]</p>
+                <p style="color: #999; font-size: 13px;">点击下方按钮更换新头像</p>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <el-button type="primary" size="medium" icon="el-icon-picture" @click="triggerSelectFile">选择新图片</el-button>
+            </div>
+        </div>
+
+        <span slot="footer" class="dialog-footer">
+            <el-button size="small" @click="closeAvatarDialog">取 消</el-button>
+            <el-button size="small" type="success" :disabled="!selectedFile" @click="updateAvatar">保存修改</el-button>
+        </span>
+    </el-dialog>
+<!--    修改密码对话框-->
+    <el-dialog
+    title="修改密码"
+    :visible.sync="changePasswordDialogVisible"
+    width="400px"
+    @close="resetPasswordForm">
+    <el-form label-width="80px">
+        <el-form-item label="原密码">
+            <el-input v-model="passForm.oldPassword" type="password" show-password placeholder="请输入原密码"></el-input>
+        </el-form-item>
+        <el-form-item label="新密码">
+            <el-input v-model="passForm.newPassword" type="password" show-password placeholder="请输入新密码"></el-input>
+        </el-form-item>
+        <el-form-item label="确认密码">
+            <el-input v-model="passForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码"></el-input>
+        </el-form-item>
+    </el-form>
+    <span slot="footer" class="dialog-footer">
+        <el-button @click="changePasswordDialogVisible = false">取 消</el-button>
+        <el-button type="primary" @click="submitChangePassword">确 定</el-button>
+    </span>
+</el-dialog>
+</div>
+<script>
+    let myApp = new Vue({
+        // 指定 Vue 实例绑定的元素。确定vue的作用域范围。
+        el: "#app",
+        delimiters: ['[[', ']]'],
+
+        data() {// 用于定义变量属性。
+            return {
+                // 这里是写一些用于页面里需要访问的变量
+                // 基地址
+                serverUrl: window.GLOBAL_CONFIG.serverUrl,
+                isLearn:false,
+                ...window.UserMethods.data(),
+                ...window.Chat.data(),
+                ...window.PageUtils.data(),
+                ...window.ModelUtils.data()
+            }
+        },
+        // 用于定义函数属性。
+        methods: {
+            ...window.UserMethods.methods,
+            ...window.Chat.methods,
+            ...window.PageUtils.methods,
+            ...window.ModelUtils.methods,
+            goToPythonLearn() {
+                // 跳转到 Python 学习页面
+                window.location.href = "/goPythonLearn/";
+            }
+        },
+
+        // 用于定义文档加载事件
+        mounted() {
+            // 这里面的代码会在文档首次加载时自动执行一次
+            // 1. 从缓存中获取用户名
+            const storedUsername = sessionStorage.getItem("username");
+
+            // 2. 验证用户名是否存在
+            if (!storedUsername) {
+                // 如果没有用户名，说明未登录，弹出提示并跳转
+                this.$message.warning("登录已过期，请重新登录");
+
+                // 延迟一小会儿跳转，让用户看清提示（可选）
+                setTimeout(() => {
+                    location.href = "goLogin/"; // 或者 location.href = this.serverUrl;
+                }, 1000);
+
+                return; // 结束函数执行，不再加载后面的头像和历史记录
+            }
+
+            // 3. 如果验证通过，再进行正常的初始化逻辑
+            this.username = storedUsername;
+            this.avatar = this.serverUrl + sessionStorage.getItem("avatar");
+
+            // 加载历史记录
+            this.loadHistory();
+            // 加载模型
+            this.fetchModels();
+            // 加载模式判断
+            let isStreamStr = sessionStorage.getItem("isStream");
+            if(isStreamStr){
+                this.isStream = isStreamStr === "true";
+                sessionStorage.removeItem("isStream");
+            }
+        },
+        computed:{
+            // 排序后的列表副本
+            sortedChatHistory() {
+                return [...this.chatHistory].sort((a, b) => {
+                    // 将字符串或 datetime 对象转化为时间戳进行比较
+                    return new Date(b.updated_at) - new Date(a.updated_at);
+                });
+            }
+        }
+    });
+</script>
+</body>
+</html>

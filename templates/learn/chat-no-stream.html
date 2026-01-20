@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>非流式对话输出</title>
+
+    <link rel="stylesheet" href="../../static/element-ui/lib/theme-chalk/index.css">
+    <script src="../../static/js/config.js"></script>
+    <script src="../../static/js/vue.js"></script>
+    <script src="../../static/element-ui/lib/index.js"></script>
+    <script src="../../static/marked/marked.min.js"></script>
+    <script src="../../static/dompurify/dist/purify.min.js"></script>
+    <script src="../../static/axios/dist/axios.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            background: #f5f5f5;
+        }
+
+        #app {
+            height: 100vh;
+        }
+
+        /* 总体布局 */
+        .layout {
+            display: flex;
+            height: 100%;
+        }
+
+        /* 左侧历史记录 */
+        .history-panel {
+            width: 240px;
+            background: #ffffff;
+            border-right: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .history-header {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        /* 用户信息 */
+        .user-profile-container {
+            border-top: 1px solid #eee;
+            background: #fff;
+        }
+
+        /* 优化用户信息项：改为居左并留出 padding，增加悬浮效果 */
+        .user-profile {
+            padding: 12px 15px;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            cursor: pointer; /* 鼠标变为手型 */
+            transition: background 0.3s;
+        }
+
+        .user-profile:hover {
+            background: #f9f9f9; /* 鼠标悬浮背景变色 */
+        }
+
+        /* 调整头像大小，保持比例 */
+        .user-profile .el-avatar {
+            border: 1px solid #eee;
+            flex-shrink: 0;
+        }
+
+        /* 名字样式微调 */
+        .username-text {
+            margin-left: 12px;
+            font-size: 14px;
+            color: #333;
+            font-weight: 500;
+            max-width: 100px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* 左侧历史记录 */
+        /* --- 优化：历史记录项布局 --- */
+        .history-item-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 180px;
+        }
+
+        .chat-title {
+            flex: 1;             /* 占据剩余所有空间 */
+            overflow: hidden;    /* 隐藏超出部分 */
+            text-overflow: ellipsis; /* 显示省略号 ... */
+            white-space: nowrap; /* 强制单行显示，不允许换行 */
+
+            /* 关键点：如果 flex 不生效，可以加一个微小的最小宽度 */
+            min-width: 0;
+        }
+
+        .more-icon {
+            color: #909399;
+            padding: 5px;
+            visibility: hidden; /* 默认隐藏，悬浮显示 */
+        }
+
+        .el-menu-item:hover .more-icon {
+            visibility: visible;
+        }
+
+        /* 右侧聊天区域 */
+        #chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .chat-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 20px; /* 减小高度 */
+            background-color: #ffffff;
+            border-bottom: 1px solid #ddd;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            z-index: 10;
+            min-height: 50px;
+        }
+
+        /* 针对 Element Select 的图标微调 */
+        .el-select-dropdown__item {
+            padding: 0 15px;
+        }
+
+        .toolbar-center {
+            flex: 1;
+            display: flex;
+            justify-content: center; /* 居中显示模型选择器 */
+        }
+
+        .toolbar-left {
+            display: flex;
+            align-items: center;
+        }
+
+        #messages {
+            flex: 1;
+            will-change: transform; /* 触发 GPU 加速 */
+            transform: translateZ(0); /* 强制开启 3D 合成层 */
+            contain: layout; /* 限制布局计算范围，非常有效 */
+            overflow-anchor: auto; /* 自动处理滚动锚定，防止内容增加时跳动 */
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            border-bottom: 1px solid #ddd;
+            background: #f9f9f9;
+        }
+
+        .message {
+            max-width: 70%;
+            margin-bottom: 15px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            word-wrap: break-word;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: #409EFF;
+            color: white;
+        }
+
+        .message.assistant {
+            align-self: flex-start;
+            background: #fff;
+            border: 1px solid #ddd;
+            color: black;
+        }
+
+        .message.assistant .thinking {
+            color: #909399;
+            font-style: italic;
+            display: flex;
+            align-items: center;
+        }
+        .thinking i {
+            margin-right: 8px;
+        }
+
+        #input-area {
+            border-top: 1px solid #ddd;
+            padding: 10px;
+            background: #fff;
+        }
+
+        .input-wrapper {
+            display: flex;
+            align-items: flex-end;
+        }
+
+        .input-wrapper .el-input {
+            flex: 1;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+
+<body>
+<div id="app">
+    <div class="layout">
+
+        <!-- 左侧历史对话 -->
+        <div class="history-panel">
+            <div class="history-header">
+                <el-button type="primary" icon="el-icon-plus" size="mini" @click="newChat" style="width:100%">
+                    新聊天
+                </el-button>
+            </div>
+
+            <div class="history-list">
+                <el-menu class="el-menu-vertical-demo" :default-active="String(parent_id)">
+                    <el-menu-item
+                            v-for="chat in sortedChatHistory"
+                            :key="chat.id"
+                            :index="String(chat.id)",
+                            @click="loadMsg(chat.id)"
+                    >
+                        <div class="history-item-container">
+                            <el-tooltip class="item" effect="dark" :content="chat.question" placement="right">
+                                <span class="chat-title">[[ chat.question ]]</span>
+                            </el-tooltip>
+
+                            <el-dropdown trigger="click" @command="handleCommand($event, chat.id)">
+                                <span class="el-dropdown-link" @click.stop>
+                                    <i class="el-icon-more more-icon"></i>
+                                </span>
+                                <el-dropdown-menu slot="dropdown">
+                                    <el-dropdown-item command="delete" icon="el-icon-delete" style="color: #F56C6C;">
+                                        删除
+                                    </el-dropdown-item>
+                                </el-dropdown-menu>
+                            </el-dropdown>
+                        </div>
+                    </el-menu-item>
+                </el-menu>
+            </div>
+
+            <div class="user-profile-container">
+                <el-popover
+                    placement="top-start"
+                    width="200"
+                    trigger="click"> <div style="text-align: center; padding: 10px 0;">
+                        <el-avatar :size="60" @click.native="changeAvatar" :src="avatar"></el-avatar>
+                        <h3 style="margin: 10px 0;">[[ username ]]</h3>
+                        <hr style="border: none; border-top: 1px solid #eee; margin: 10px 0;">
+                        <el-button type="text" icon="el-icon-setting" @click="">设置中心</el-button>
+                        <br>
+                        <el-button type="text" icon="el-icon-back" style="color: #F56C6C;" @click="logOut">退出登录</el-button>
+                    </div>
+
+                    <div slot="reference" class="user-profile">
+                        <el-avatar
+                            :size="50"
+                            :src="avatar">
+                        </el-avatar>
+                        <span class="username-text">[[ username || '未登录' ]]</span>
+                        <i class="el-icon-arrow-up" style="margin-left: auto; color: #999; font-size: 12px; margin-right: 10px;"></i>
+                    </div>
+                </el-popover>
+            </div>
+        </div>
+
+        <!-- 右侧聊天窗口（原功能保持不变） -->
+        <div id="chat-container">
+
+            <div class="chat-toolbar">
+                <div class="toolbar-left">
+                    <el-switch
+                        v-model="isStream"
+                        active-text="流式对话"
+                        inactive-text="普通对话"
+                        @change="switchMode">
+                    </el-switch>
+                </div>
+
+                <div class="toolbar-center" style="display: flex; align-items: center; gap: 15px;">
+                    <el-select v-model="currentModel" placeholder="请选择模型" size="small" style="width: 220px;">
+                        <template slot="prefix">
+                            <img v-if="getSelectedIcon()" :src="getSelectedIcon()"
+                                 style="width: 18px; height: 18px; vertical-align: middle; margin-top: 7px;">
+                        </template>
+                        <el-option
+                            v-for="item in models"
+                            :key="item.code"
+                            :label="item.code"
+                            :value="item.code">
+                            <div style="display: flex; align-items: center; justify-content: space-between;">
+                                <div style="display: flex; align-items: center;">
+                                    <img :src="item.fullIcon" style="width: 16px; height: 16px; margin-right: 8px;">
+                                    <span>[[ item.code ]]</span>
+                                </div>
+                                <el-tag size="mini" :type="item.method === 'online' ? 'success' : 'info'">
+                                    [[ item.method ==='online' ? '在线模型':'本地模型']]
+                                </el-tag>
+                            </div>
+                        </el-option>
+                    </el-select>
+
+                    <el-checkbox
+                        v-if="canThink()"
+                        v-model="isDeepThink"
+                        label="深度思考">
+                    </el-checkbox>
+                </div>
+
+                <div class="toolbar-right">
+                    <el-button type="danger" icon="el-icon-log-out" size="mini" plain @click="logOut">
+                        退出登录
+                    </el-button>
+                </div>
+            </div>
+
+            <div id="messages">
+                <div v-for="(msg, index) in messages"
+                     :key="index"
+                     class="message"
+                     :class="msg.role">
+
+                    <template v-if="msg.role === 'assistant'">
+                        <div v-if="msg.content === 'AI正在思考'" class="content-text thinking">
+                            <i class="el-icon-loading"></i> AI正在思考...
+                        </div>
+
+                        <div v-else-if="msg.content"
+                             class="content-text"
+                             v-html="msg.content">
+                        </div>
+                    </template>
+
+                    <template v-else>
+                        <div v-html="msg.content"></div>
+                    </template>
+                </div>
+            </div>
+
+            <div id="input-area">
+                <div class="input-wrapper">
+                    <el-input
+                            type="textarea"
+                            v-model="content"
+                            :rows="2"
+                            placeholder="输入消息..."
+                            @keydown.enter.native.prevent="sendMessage"
+                    ></el-input>
+                    <el-button type="primary" style="height: 53px" @click="sendMessage">
+                        发送
+                    </el-button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+<!--    修改头像的逻辑-->
+    <input
+        type="file"
+        ref="avatarInput"
+        style="display: none;"
+        accept="image/*"
+        @change="handleChangeAvatar"
+    >
+
+    <el-dialog
+        title="用户信息"
+        :visible.sync="changeAvatarDialogVisible"
+        width="350px"
+        center>
+        <div style="text-align: center;">
+            <el-avatar :size="120" :src="chooseAvatar || avatar" style="border: 2px solid #409EFF"></el-avatar>
+
+            <div style="margin-top: 20px;">
+                <p style="font-weight: bold; font-size: 16px; margin-bottom: 5px;">[[ username ]]</p>
+                <p style="color: #999; font-size: 13px;">点击下方按钮更换新头像</p>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <el-button type="primary" size="medium" icon="el-icon-picture" @click="triggerSelectFile">选择新图片</el-button>
+            </div>
+        </div>
+
+        <span slot="footer" class="dialog-footer">
+            <el-button size="small" @click="closeAvatarDialog">取 消</el-button>
+            <el-button size="small" type="success" :disabled="!selectedFile" @click="updateAvatar">保存修改</el-button>
+        </span>
+    </el-dialog>
+</div>
+<script>
+    let myApp = new Vue({
+        // 指定 Vue 实例绑定的元素。确定vue的作用域范围。
+        el: "#app",
+        delimiters: ['[[', ']]'],
+        data() {// 用于定义变量属性。
+            return {
+                // 这里是写一些用于页面里需要访问的变量
+                serverUrl: window.GLOBAL_CONFIG.serverUrl,
+                username:"",
+                avatar:"",
+                chooseAvatar:"",
+                selectedFile: null, // 存储选中的二进制文件对象
+                changeAvatarDialogVisible:false,
+                isStream: false,
+                content: '',
+                messages: [
+                    {
+                        role: 'assistant', // role角色，可以有user和assistant
+                        type: 'text',
+                        content: "你好，我是 AI 助手" // 文本消息
+                    }
+                ],
+                chatHistory: [ // 存放历史对话的数组
+                    {
+                        id: 1, // 对话的内容的编号，唯一值
+                        question: 'hello', // 用户问的问题
+                        updated_at:""
+                    }
+                ],
+                parent_id:0,
+                // 模型
+                models: [],          // 存储接口返回的模型列表
+                currentModel: '',    // 当前选中的模型 code
+                isDeepThink: false,  // 深度思考开关
+            }
+        },
+        // 用于定义函数属性。
+        methods: {
+            // 模型切换相关
+            async fetchModels() {
+                try {
+                    const response = await axios.get(this.serverUrl + 'getModelList/');
+                    if (response.data.code === 200) {
+                        // 使用 map 处理数据
+                        this.models = response.data.data.map(item => {
+                            return {
+                                ...item,
+                                // 拼接基地址
+                                fullIcon: this.serverUrl + item.icon
+                            };
+                        });
+
+                        // 默认选中第一个
+                        if (this.models.length > 0) {
+                            this.currentModel = this.models[0].code;
+                        }
+                    }
+                } catch (error) {
+                    console.error("获取模型失败", error);
+                }
+            },
+            // 判断当前模型是否支持思考
+            canThink() {
+                const model = this.models.find(m => m.code === this.currentModel);
+                return model && model.type === 'think';
+            },
+            getSelectedIcon() {
+                const model = this.models.find(m => m.code === this.currentModel);
+                // 这里也返回 fullIcon
+                return model ? model.fullIcon : '';
+            },
+
+            // 对话相关
+            sendMessage() {
+                let input = this.content; // 获取用户输入
+                console.log("用户输入",input); // 打印用户输入
+                this.content = ""; // 清空输入框
+                if(input.trim()){ // 检查用户是否输入
+                    // 将用户的消息添加到消息列表中
+                    this.messages.push({
+                        role:'user',
+                        type:'text',
+                        content: input
+                    });
+                    // 提示用户ai正在思考
+                    this.messages.push({
+                        role:'assistant',
+                        type:'text',
+                        content: "AI正在思考"
+                    });
+                    // 下滑到最底部
+                    this.$nextTick(() => {
+                        this.scrollToBottom();
+                    });
+                    axios({
+                        url: this.serverUrl + "chatNoStream/",
+                        method: "get",
+                        params: {
+                            "content": input
+                        }
+                    }).then(response => {
+                        let data = response.data; // 获取响应结果
+                        // 将最后一条消息替换为ai的消息
+                        const parsedContent = this.renderMarkdown(data.data); // 预先解析
+                        this.messages[this.messages.length - 1].content = parsedContent;
+                        // 调用存储当前对话结果的方法
+                        this.saveData(input,data.data);
+                        // 下滑到底部
+                        this.$nextTick(() => {
+                            this.scrollToBottom();
+                        });
+                        console.log(data);  // 打印结果
+                    }).catch(err => {
+                        this.$message.error(`网络请求错误${err}`);
+                    });
+                }
+                else{
+                    this.$message.error("请输入内容");
+                }
+            },
+            saveData(){
+                // 保存用户的对话信息
+                // 如果说是新聊天，那么messages的长度为3
+                const len = this.messages.length;
+                let question, answer;
+                if (len === 3) {
+                    // 新聊天：取第2条和第3条
+                    question = this.messages[1].content;
+                    answer = this.messages[2].content;
+                } else {
+                    // 后续聊天：取最后两条
+                    question = this.messages[len - 2].content;
+                    answer = this.messages[len - 1].content;
+                }
+
+                try {
+                    axios({
+                        url: this.serverUrl + "newChatHistory/",
+                        method: "post",
+                        data: { // axios 会自动处理 JSON.stringify
+                            username: this.username,
+                            question: question,
+                            answer: answer,
+                            parent_id: this.parent_id
+                        },
+                        headers: { "Content-Type": "application/json" }
+                    }).then(response=>{
+                        const data = response.data;
+                        if (data.code === 200) {
+                            console.log("保存成功，新增记录ID:", data.id);
+                            // 只有第一次提交才更新id
+                            if(this.parent_id===0){
+                                this.parent_id = data.id;
+                                this.loadHistory(); // 只有新开对话产生第一条记录时，刷新左侧列表
+                            }else{
+                                // 如果是旧的话，更新数组中的时间戳触发排序
+                                const now = new Date().toISOString();
+                                // 找到那一条记录
+                                const chatIndex = this.chatHistory.findIndex(item => item.id === this.parent_id);
+                                if (chatIndex !== -1) {
+                                    // 更新该记录的时间
+                                    this.chatHistory[chatIndex].updated_at = now;
+                                    // 建议使用 Vue.set 或 展开运算符 触发更新
+                                    this.$set(this.chatHistory, chatIndex, { ...this.chatHistory[chatIndex] });
+                                }
+                            }
+
+                        } else {
+                            console.error("后端返回错误:", data.msg);
+                        }
+                    });
+                } catch (err) {
+                    this.$message.error(`网络请求错误: ${err.message}`);
+                }
+
+            },
+            newChat() {
+                this.messages = [{
+                    role: 'assistant',
+                    type: 'text',
+                    content: '你好，我是 AI 助手',
+                }];
+                this.parent_id=0;
+                this.activeChatId = '';
+            },
+            loadHistory(){
+                axios({
+                        url: this.serverUrl + "loadHistory/",
+                        method: "get",
+                        params: {
+                            "username": this.username
+                        }
+                    }).then(response => {
+                        const data = response.data; // 获取响应结果
+                        //  清空历史记录列表
+                        this.chatHistory = [];
+                        this.chatHistory = data.data;
+                        console.log(data.data);
+                    }).catch(err => {
+                        this.$message.error(`网络请求错误${err}`);
+                    });
+            },
+            loadMsg(id){
+                // 加载指定消息id下面的所有消息到messages中
+                // 1. 设置当前的 parent_id，这会让左侧列表对应项高亮
+                this.parent_id = id;
+
+                // 2. 清空当前对话窗口，显示加载状态（可选）
+                this.messages = [{
+                    role: 'assistant',
+                    content: '正在加载历史对话...'
+                }];
+                // 3. 发起请求获取该会话的所有消息
+                axios({
+                    url: this.serverUrl + "getChatDetail/", // 假设后端接口名为这个
+                    method: "get",
+                    params: {
+                        "parent_id": id
+                    }
+                }).then(response => {
+                    const data = response.data;
+                    if (data.code === 200) {
+                        // 4. 重置消息数组
+                        // 假设后端返回的数据格式是 [{role: 'user', content: '...'}, {role: 'assistant', content: '...'}]
+                        this.messages = [
+                            { role: 'assistant', content: '你好，我是 AI 助手' }
+                        ];
+                        // 将后端返回的历史记录追加到数组中
+                        // 预处理所有历史记录
+                        let newMessages = [];
+                        data.data.forEach(item => {
+                            newMessages.push(Object.freeze({
+                                role: 'user',
+                                // 对用户问题进行预解析
+                                content: this.renderMarkdown(item.question)
+                            }));
+                            newMessages.push(Object.freeze({
+                                role: 'assistant',
+                                // 对 AI 回答进行预解析
+                                content: this.renderMarkdown(item.answer)
+                            }));
+                        });
+
+                        // 一次性更新消息数组，减少 DOM 操作次数
+                        this.messages = newMessages;
+
+                        this.$nextTick(() => {
+                            this.scrollToBottom();
+                        });
+                    }
+                }).catch(err => {
+                    this.$message.error("加载历史消息失败");
+                    console.error(err);
+                });
+            },
+            deleteMsg(id) {
+                this.$confirm('确定要删除这段对话记录吗?', '提示', {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                }).then(() => {
+                    axios({
+                        url: this.serverUrl + "deleteChatHistory/", // 假设后端接口路径
+                        method: "get",
+                        params: { id: id }
+                    }).then(res => {
+                        this.$message.success("删除成功");
+                        this.loadHistory(); // 重新加载列表
+                        // 如果删除的是当前正在进行的对话，则清空聊天框
+                        if(this.parent_id === id) {
+                            this.newChat();
+                        }
+                    }).catch(err => {
+                        this.$message.error("删除失败");
+                    });
+                }).catch(() => {});
+            },
+
+            // 格式化函数
+            renderMarkdown(text) {
+                const rawHtml = marked.parse(text);
+                return DOMPurify.sanitize(rawHtml);
+            },
+            scrollToBottom() {
+                this.$nextTick(() => {
+                    const container = document.getElementById('messages');
+                    container.scrollTop = container.scrollHeight;
+                });
+            },
+
+            // 页面响应相关
+            handleCommand(command, id) {
+                if (command === 'delete') {
+                    this.deleteMsg(id);
+                }
+            },
+            switchMode(){
+                if(this.isStream){
+                    location.href = this.serverUrl + 'goChatStream/';
+                }else{
+                    location.href = this.serverUrl + 'goChatNoStream/';
+                }
+            },
+            // 用户相关
+            logOut(){
+                // 清除用户信息
+                sessionStorage.clear();
+                // 跳转
+                location.href = this.serverUrl + '/';
+            },
+            changeAvatar(){
+                this.selectedFile = null;   // 重置选择
+                this.chooseAvatar = "";     // 清空预览缓存
+                this.changeAvatarDialogVisible = true;
+            },
+            closeAvatarDialog(){
+                this.changeAvatarDialogVisible = false;
+            },
+            triggerSelectFile() {
+                this.$refs.avatarInput.click();
+            },
+            handleChangeAvatar(event) {
+                const file = event.target.files[0];
+                if (file) {
+                    this.selectedFile = file; // 保存文件对象
+                    // 使用 FileReader 实现本地预览
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        this.chooseAvatar = e.target.result; // Base64 字符串
+                    };
+                    reader.readAsDataURL(file);
+                }
+                // 重置 input 值，保证同一个文件连续选择也能触发 change
+                event.target.value = '';
+            },
+            updateAvatar(){
+                if (!this.selectedFile) return;
+
+                // 构建上传数据
+                const formData = new FormData();
+                formData.append('avatar', this.selectedFile);
+                formData.append('username', this.username);
+
+                try {
+                    axios.post(this.serverUrl + "changeAvatar/", formData, {
+                        headers: { 'Content-Type': 'multipart/form-data' }
+                    }).then(response=>{
+                        if (response.data.code === 200) {
+                            this.$message.success("头像修改成功");
+                            // 更新当前页面显示的头像
+                            this.avatar = this.serverUrl + response.data.new_avatar_path;
+                            this.closeAvatarDialog();
+                            // 同步更新 sessionStorage 里的头像信息
+                            sessionStorage.setItem("avatar", response.data.new_avatar_path);
+                        } else {
+                            this.$message.error(response.data.msg || "修改失败");
+                        }
+                    });
+                } catch (error) {
+                    console.error("上传失败", error);
+                    this.$message.error("服务器响应错误");
+                }
+            }
+        },
+
+        // 用于定义文档加载事件
+        mounted() {
+            // 这里面的代码会在文档首次加载时自动执行一次
+            // 1. 从缓存中获取用户名
+            const storedUsername = sessionStorage.getItem("username");
+
+            // 2. 验证用户名是否存在
+            if (!storedUsername) {
+                // 如果没有用户名，说明未登录，弹出提示并跳转
+                this.$message.warning("登录已过期，请重新登录");
+
+                // 延迟一小会儿跳转，让用户看清提示（可选）
+                setTimeout(() => {
+                    location.href = "/"; // 或者 location.href = this.serverUrl;
+                }, 1000);
+
+                return; // 结束函数执行，不再加载后面的头像和历史记录
+            }
+
+            // 3. 如果验证通过，再进行正常的初始化逻辑
+            this.username = storedUsername;
+            this.avatar = this.serverUrl + sessionStorage.getItem("avatar");
+
+            // 加载历史记录
+            this.loadHistory();
+            // 加载模型
+            this.fetchModels();
+        },
+        computed:{
+            // 排序后的列表副本
+            sortedChatHistory() {
+                return [...this.chatHistory].sort((a, b) => {
+                    // 将字符串或 datetime 对象转化为时间戳进行比较
+                    return new Date(b.updated_at) - new Date(a.updated_at);
+                });
+            }
+        }
+    });
+</script>
+</body>
+</html>

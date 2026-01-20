@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+<!--    直接引入复制到../static目录下的资源到当前页面-->
+    <script src="../../static/js/vue.js"></script>
+    <script src="../../static/axios/dist/axios.js"></script>
+
+<!--    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">-->
+<!--    <script src="https://unpkg.com/element-ui/lib/index.js"></script>-->
+    <!-- 引入样式 -->
+    <link rel="stylesheet" href="../../static/element-ui/lib/theme-chalk/index.css">
+    <!-- 引入组件库 -->
+    <script src="../../static/element-ui/lib/index.js"></script>
+</head>
+<body>
+<!--这里是创建一个div,作为vue对象的作用域，需要指定一个选择器属性，下面会使用这个属性和这个div进行绑定-->
+<div id="app">
+<!--后续这个vue对象的作用域就在这个div盒子的范围里面-->
+<!--    v-show 绑定的直接为ture和false 这里使用一个布尔值变量isShow来表示-->
+    <div v-show="isShow" style="background: red;width: 100px;height: 200px">
+
+    </div>
+<!--    添加一个切换isShow变量值的按钮实现显隐来回切换-->
+    <button @click="show">
+        点击切换
+    </button>
+
+</div>
+
+<script>
+    let myApp = new Vue({
+        // 指定 Vue 实例绑定的元素。确定vue的作用域范围。
+        el: "#app",
+        delimiters: ['[[', ']]'],
+
+        data() {// 用于定义变量属性。
+            return {
+                // 这里是写一些用于页面里需要访问的变量
+                isShow:true
+            }
+        },
+        // 用于定义函数属性。
+        methods: {
+            // 这里是写一个函数
+            show(){
+                // 切换isShow的状态
+                this.isShow = !this.isShow;
+            }
+        },
+
+        // 用于定义文档加载事件
+        mounted() {
+            // 这里面的代码会在文档首次加载时自动执行一次
+        },
+    });
+</script>
+</body>
+</html>

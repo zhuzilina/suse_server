@@ -1,0 +1,258 @@
+/* 全局重置 */
+body, html { margin: 0; padding: 0; background-color: #f5f7fa; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; height: 100vh; overflow: hidden; }
+
+/* 主容器 */
+#app { height: 100vh; display: flex; flex-direction: column; }
+
+/* 顶部导航 */
+.header-bar {
+    background-color: #409EFF;
+    color: white;
+    height: 50px;
+    line-height: 50px;
+    padding: 0 20px;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    z-index: 100;
+}
+
+/* 主内容区域 */
+.main-content {
+    flex: 1;
+    padding: 15px;
+    overflow: hidden; /* 防止双滚动条 */
+    box-sizing: border-box;
+}
+
+/* === 左侧：Python 编辑区 === */
+.python-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    gap: 15px;
+}
+
+.code-card, .output-card {
+    border: 1px solid #e6e6e6;
+    background: #fff;
+    border-radius: 4px;
+}
+
+/* 强制覆盖 CodeMirror 高度，让它自适应剩余空间 */
+.CodeMirror {
+    height: 100% !important; /* 覆盖之前的固定高度，跟随 flex 容器缩放 */
+    font-size: 16px;
+    font-family: 'Fira Code', 'Consolas', monospace;
+    line-height: 1.6;
+}
+/* 导入按钮样式 */
+.import-btn {
+    background: #f1f3f5;
+    color: #409EFF;
+    border: 1px solid #d1d5da;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.import-btn:hover {
+    background: #409EFF;
+    color: #ffffff;
+    border-color: #409EFF;
+}
+
+.import-btn:active {
+    transform: translateY(0);
+}
+
+.import-btn i {
+    margin-right: 4px;
+}
+
+/* 1. 容器外壳 */
+.md-code-container {
+    margin: 15px 0;
+    border-radius: 6px;
+    overflow: hidden;
+    /* 使用淡灰色边框，符合扁平化审美 */
+    border: 1px solid #e1e4e8;
+    background: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+/* 2. 头部工具栏 */
+.md-code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 12px;
+    /* 头部使用极浅的灰色区分 */
+    background: #f6f8fa !important;
+    border-bottom: 1px solid #e1e4e8;
+}
+
+.code-lang {
+    font-family: 'Consolas', monospace;
+    font-size: 11px;
+    /* 语言标签使用深灰色 */
+    color: #6a737d;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+
+/* 3. 代码正文区 */
+.md-code-container pre {
+    margin: 0 !important;
+    padding: 12px 16px !important;
+    background: #ffffff !important;
+    overflow-x: auto;
+}
+
+.md-code-container code {
+    font-family: 'Fira Code', 'Consolas', monospace !important;
+    font-size: 14px !important;
+    line-height: 1.6;
+    /* 核心修改：纯黑或深灰色文字 */
+    color: #24292e !important;
+    background: none !important;
+    padding: 0 !important;
+    text-shadow: none !important;
+}
+
+/* 4. 针对 Python 语言的简单识别（可选：让 Python 稍微有一点颜色区分） */
+.language-python {
+    color: #005cc5 !important; /* 深蓝色，类似 VSCode 默认浅色主题 */
+}
+
+/* --- 主题变量定义 --- */
+:root {
+    --console-bg: #f5f7fa;
+    --console-text: #333;
+    --card-bg: #ffffff;
+    --card-header: #fafafa;
+}
+
+/* 暗黑模式下的变量 */
+.dark-mode {
+    --console-bg: #282c34;
+    --console-text: #61afef;
+    --card-bg: #1e1e1e;
+    --card-header: #2d2d2d;
+}
+
+/* 修改输出框样式，使用变量 */
+#console-output {
+    background: var(--console-bg);
+    color: var(--console-text);
+    padding: 15px;
+    height: 100%;
+    overflow-y: auto;
+    font-family: 'Consolas', monospace;
+    white-space: pre-wrap;
+    margin: 0;
+    transition: all 0.3s ease; /* 增加平滑过渡 */
+}
+
+/* 卡片容器样式适配 */
+.code-card, .output-card {
+    background: var(--card-bg) !important;
+    border-color: #444; /* 暗色边缘 */
+}
+
+.card-header-flex {
+    background: var(--card-header) !important;
+    color: var(--console-text);
+    padding: 10px 15px;
+    border-bottom: 1px solid #ddd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.dark-mode .card-header-flex {
+    border-bottom: 1px solid #444;
+}
+
+/* === 右侧：AI 对话区 (扁平化改造) === */
+.chat-panel {
+    background: #fff;
+    height: 100%;
+    border-left: 1px solid #e6e6e6; /* 简单的分割线 */
+    display: flex;
+    flex-direction: column;
+}
+
+/* 1. 用户信息头部 */
+.chat-user-header {
+    padding: 15px;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+}
+.user-info-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.user-name-title {
+    font-weight: 600;
+    font-size: 16px;
+    color: #333;
+}
+
+/* 2. 工具栏 (模型选择) */
+.chat-toolbar-flat {
+    padding: 8px 15px;
+    border-bottom: 1px solid #f0f0f0;
+    background: #fafafa;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* 3. 消息列表 */
+#messages-flat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 15px;
+    background: #fff; /* 纯白背景，扁平化 */
+}
+
+/* 4. 输入框 */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* 调整一下输入区域，让标签和输入框不那么拥挤 */
+.input-area-flat {
+    padding: 10px 15px 15px 15px; /* 调整内边距 */
+}
+/* 下拉菜单阶段标题样式 */
+.el-dropdown-menu__item--disabled {
+    cursor: default;
+    background-color: #f5f7fa !important;
+    font-size: 13px;
+    border-bottom: 1px solid #ebeef5;
+}
+
+/* 菜单容器最大高度限制，防止内容过多 */
+.el-dropdown-menu {
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+/* 消息气泡微调 */
+.message { margin-bottom: 15px; max-width: 85%; }
+.message.user { background-color: #ecf5ff; color: #409EFF; border-radius: 8px 8px 0 8px; margin-left: auto; }
+.message.assistant { background-color: #f4f4f5; color: #333; border-radius: 8px 8px 8px 0; }
+
+/* 思考过程样式 */
+.think-container { background: #fafafa; border-left: 3px solid #dcdfe6; padding: 5px 10px; font-size: 12px; margin-bottom: 5px; color: #909399; }

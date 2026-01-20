@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+<!--    直接引入复制到../static目录下的资源到当前页面-->
+    <script src="../../static/js/vue.js"></script>
+    <script src="../../static/axios/dist/axios.js"></script>
+
+<!--    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">-->
+<!--    <script src="https://unpkg.com/element-ui/lib/index.js"></script>-->
+    <!-- 引入样式 -->
+    <link rel="stylesheet" href="../../static/element-ui/lib/theme-chalk/index.css">
+    <!-- 引入组件库 -->
+    <script src="../../static/element-ui/lib/index.js"></script>
+</head>
+<body>
+<!--在vue作用域之外使用这种方式无法访问-->
+[[ number ]]
+<div id="app">
+<!--    在vue作用域里面使用两个[]包含一个data里面的键值对的键名就可以访问其对应的值：-->
+    [[ number ]]
+    <br>
+    [[ number1 ]]
+    <br>
+    [[ arr[3] ]]
+    <br>
+    [[ obj.id ]]
+    <br>
+    [[ objArr[2].value ]]
+    <p>
+        获取result的data中的users里的第一个用户的用户名和密码
+    </p>
+    <p>
+        [[ result.data.users[0].username ]]
+        [[ result.data.users[0].passwd ]]
+    </p>
+    <p>
+        获取result的code
+    </p>
+    <p>
+        code: [[ result.code ]]
+    </p>
+</div>
+
+<script>
+    let myApp = new Vue({
+        el: "#app",
+        delimiters: ['[[', ']]'],
+        data() {
+            return {
+                number:18, // 值是数字的键值对
+                number1:24,
+                isTrue: false, // 值是逻辑运算符的键值对
+                arr: [1,2,3,4], // 值是数组的键值对
+                obj: { // 值是对象的键值对，python里的字典
+                    id:1234,
+                    value:"值"
+                },
+                objArr: [ // 数组里还可以包含对象
+                    {
+                    id:1234,
+                    value:"值1"
+                },
+                    {
+                    id:1234,
+                    value:"值2"
+                },
+                    {
+                    id:1234,
+                    value:"值3"
+                },
+                ],
+                result:{// 键值对里面还可以嵌套键值对、对象、数组等组成更复杂的键值对数据
+                    code:200,
+                    data:{
+                        users:[
+                            {
+                                username:"张三",
+                                passwd:"qwer1234"
+                            },
+                            {
+                                username:"李四",
+                                passwd:"qwer1234"
+                            },
+                            {
+                                username:"王五",
+                                passwd:"qwer1234"
+                            },
+                        ]
+                    }
+                }
+            }
+        },
+        methods: {
+        },
+        mounted() {
+        },
+    });
+</script>
+</body>
+</html>

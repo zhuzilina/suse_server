@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>灵码 Python 学习平台 ~WoW~Python~</title>
+
+    <script src="../static/js/vue.js"></script>
+    <script src="../static/axios/dist/axios.js"></script>
+    <script src="../static/element-ui/lib/index.js"></script>
+
+    <script src="../static/pyodide/pyodide.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/python/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+
+    <script src="../static/marked/marked.min.js"></script>
+    <script src="../static/dompurify/dist/purify.min.js"></script>
+    <script src="../static/js/config.js"></script>
+    <script src="../static/js/modules/UserMethods.js"></script>
+    <script src="../static/js/modules/ModelUtils.js"></script>
+    <script src="../static/js/modules/PageUtils.js"></script>
+    <script src="../static/js/modules/Chat.js"></script>
+    <script src="../static/js/modules/PythonLearn.js"></script>
+
+    <link rel="stylesheet" href="../static/element-ui/lib/theme-chalk/index.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/theme/material.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/theme/dracula.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/atom-one-dark.min.css">
+
+    <link rel="stylesheet" href="../static/css/chat-style.css">
+    <link rel="stylesheet" href="../static/css/python-learn.css">
+
+</head>
+<body>
+
+<div id="app">
+    <div class="header-bar">
+        <div style="display: flex; align-items: center; flex: 1;">
+            <img
+              :src="serverUrl + 'static/images/icons/pythonLearn.png'"
+              alt="Python 学习平台图标"
+              style="width: 20px; height: 20px; margin-right: 8px; vertical-align: middle;"
+            >
+            <span>灵码 Python 学习平台</span>
+            <el-dropdown @command="handleTopicSelect" style="margin-left: 30px;">
+                <el-button type="primary" size="mini" plain>
+                    学习大纲 <i class="el-icon-arrow-down el-icon--right"></i>
+                </el-button>
+                <el-dropdown-menu slot="dropdown">
+                    <div v-for="stage in learningOutline" :key="stage.label">
+                        <el-dropdown-item disabled style="font-weight: bold; color: #333;">
+                            [[ stage.label ]]
+                        </el-dropdown-item>
+                        <el-dropdown-item
+                            v-for="item in stage.children"
+                            :key="item.label"
+                            :command="item">
+                            &nbsp;&nbsp;&nbsp;[[ item.label ]]
+                        </el-dropdown-item>
+                    </div>
+                </el-dropdown-menu>
+            </el-dropdown>
+            <el-button
+                type="info"
+                size="mini"
+                plain
+                icon="el-icon-chat-dot-round"
+                style="margin-left: 15px;"
+                @click="goToChat">
+                AI聊天
+        </el-button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <el-row :gutter="0" style="height: 100%;">
+            <el-col :span="15" style="height: 100%; padding-right: 15px;">
+                <div class="python-panel" style="display: flex; flex-direction: column; height: 100%; gap: 15px;">
+
+                    <div class="code-card" style="flex: 1.5; display: flex; flex-direction: column; overflow: hidden;">
+                        <div class="card-header-flex">
+                            <span><i class="el-icon-edit-outline"></i> 代码编辑</span>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <el-tooltip content="引用当前代码提问" placement="top">
+                                    <el-button
+                                        type="text"
+                                        icon="el-icon-chat-line-round"
+                                        style="color: #E6A23C; padding: 0;"
+                                        @click="attachCodeContext">
+                                        问AI
+                                    </el-button>
+                                </el-tooltip>
+
+                                <el-tooltip :content="isDark ? '切换到明亮模式' : '切换到暗黑模式'" placement="top">
+                                    <el-button circle size="mini" :icon="isDark ? 'el-icon-sunny' : 'el-icon-moon'" @click="toggleTheme"></el-button>
+                                </el-tooltip>
+                                <el-button type="success" size="mini" icon="el-icon-video-play" :loading="loading" @click="runPython">运行代码</el-button>
+                            </div>
+                        </div>
+
+                        <div style="flex: 1; overflow: hidden;">
+                            <textarea id="code-editor"></textarea>
+                        </div>
+                    </div> <div class="output-card" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+                        <div class="card-header-flex">
+                            <span style="font-weight: bold;"><i class="el-icon-monitor"></i> 运行结果</span>
+
+                            <el-tooltip content="引用代码和运行结果提问" placement="top">
+                                <el-button
+                                    type="text"
+                                    icon="el-icon-chat-line-round"
+                                    style="color: #E6A23C; padding: 0;"
+                                    @click="attachFullContext">
+                                    问AI
+                                </el-button>
+                            </el-tooltip>
+                        </div>
+                        <pre id="console-output" style="flex: 1; margin: 0; border: none;">[[ output || '准备就绪...' ]]</pre>
+                    </div>
+
+                </div>
+            </el-col>
+
+            <el-col :span="9" style="height: 100%;">
+                <div class="chat-panel">
+
+                    <div class="chat-user-header">
+                        <div class="user-info-box">
+                            <el-avatar :size="40" :src="avatar || '../static/img/default-avatar.png'"></el-avatar>
+                            <div>
+                                <div class="user-name-title">[[ username || '未登录用户' ]]</div>
+                                <div style="font-size: 12px; color: #999;">Python 学习中</div>
+                            </div>
+                        </div>
+                        <el-dropdown trigger="click" @command="handleUserCommand">
+                            <i class="el-icon-setting" style="font-size: 18px; color: #909399; cursor: pointer;"></i>
+                            <el-dropdown-menu slot="dropdown">
+                                <el-dropdown-item command="avatar">修改头像</el-dropdown-item>
+                                <el-dropdown-item command="logout" style="color: #F56C6C">退出登录</el-dropdown-item>
+                            </el-dropdown-menu>
+                        </el-dropdown>
+                    </div>
+
+                    <div class="chat-toolbar-flat">
+                        <el-select v-model="currentModel" placeholder="选择模型" size="mini" style="width: 140px;">
+                             <el-option
+                                v-for="item in models"
+                                :key="item.code"
+                                :label="item.code"
+                                :value="item.code">
+                            </el-option>
+                        </el-select>
+                        <el-button type="text" size="mini" icon="el-icon-plus" @click="newChat">新对话</el-button>
+                    </div>
+
+                    <div id="messages">
+                        <div v-for="(msg, index) in messages" :key="index" class="message" :class="msg.role">
+                            <div v-if="msg.role === 'assistant' && (msg.status === 'thinking' || msg.think)" class="think-container">
+                                <div @click="msg.think ? $set(msg, 'isCollapsed', !msg.isCollapsed) : null" style="cursor: pointer;">
+                                    <i :class="isThinking(msg) ? 'el-icon-loading' : 'el-icon-cpu'"></i>
+                                    <span>[[ isThinking(msg) ? '正在思考...' : '深度思考过程' ]]</span>
+                                    <i v-if="msg.think" :class="msg.isCollapsed !== false ? 'el-icon-arrow-down' : 'el-icon-arrow-up'"></i>
+                                </div>
+                                <div v-if="msg.think && msg.isCollapsed === false" style="margin-top: 5px; white-space: pre-wrap;">[[ msg.think ]]</div>
+                            </div>
+
+                            <div v-if="msg.content" v-html="renderMarkdown(msg.content)"></div>
+                        </div>
+                    </div>
+
+                    <div class="input-area-flat">
+
+                        <div v-if="attachedLabel" style="margin-bottom: 8px; animation: fadeIn 0.3s;">
+                            <el-tag
+                                closable
+                                type="warning"
+                                size="small"
+                                @close="clearContext"
+                                effect="plain">
+                                <i class="el-icon-paperclip"></i> [[ attachedLabel ]]
+                            </el-tag>
+                        </div>
+
+                        <el-input
+                            type="textarea"
+                            :rows="2"
+                            placeholder="询问 AI 关于代码的问题..."
+                            v-model="content"
+                            @keydown.enter.native.prevent="handleSendCode"
+                            resize="none">
+                        </el-input>
+                        <div style="margin-top: 10px; text-align: right;">
+                            <el-button type="primary" size="small" @click="handleSendCode" :disabled="loadingAnswer">发送提问</el-button>
+                        </div>
+                    </div>
+
+                </div>
+            </el-col>
+        </el-row>
+    </div>
+
+    <el-dialog title="修改头像" :visible.sync="changeAvatarDialogVisible" width="300px" append-to-body>
+        </el-dialog>
+    <el-dialog
+        title="绘图结果"
+        :visible.sync="plotVisible"
+        width="80%"
+        top="5vh"
+        @closed="handlePlotClose"
+        append-to-body>
+        <div id="matplotlib-target" style="width: 100%; min-height: 450px; display: flex; justify-content: center;"></div>
+    </el-dialog>
+</div>
+
+<script>
+    let pyodideInstance = null;
+    window.importToEditor = function(btnElement) {
+        try {
+            // 1. 从按钮的 data-code 属性中取出编码后的字符串
+            const encodedCode = btnElement.getAttribute('data-code');
+            if (!encodedCode) return;
+
+            // 2. 解码
+            const code = decodeURIComponent(encodedCode);
+
+            // 3. 写入编辑器
+            if (window.myApp && window.myApp.editor) {
+                window.myApp.editor.setValue(code);
+                window.myApp.$message.success('代码已导入编辑器');
+
+                // 可选：导入后平滑滚动到编辑器
+                document.querySelector('.code-card').scrollIntoView({ behavior: 'smooth' });
+            }
+        } catch (e) {
+            console.error("导入失败:", e);
+        }
+    };
+
+    let myApp = new Vue({
+        el: "#app",
+        delimiters: ['[[', ']]'],
+        data() {
+            return {
+                // 基地址
+                serverUrl: window.GLOBAL_CONFIG.serverUrl,
+                // 导览
+                learningOutline:window.GLOBAL_CONFIG.learningOutline,
+                // 控制是否重写markdown渲染逻辑
+                isLearn:true,
+                // 控制绘图弹窗显示
+                plotVisible: false,
+                // 混入核心变量
+                ...window.PythonLearn.data(),
+                // 混入 Chat 相关数据
+                ...window.UserMethods.data(),
+                ...window.Chat.data(),
+                ...window.PageUtils.data(),
+                ...window.ModelUtils.data()
+            }
+        },
+        methods: {
+            // AI Chat 方法混入
+            ...window.UserMethods.methods,
+            ...window.Chat.methods,
+            ...window.PageUtils.methods,
+            ...window.ModelUtils.methods,
+            // 核心逻辑混入
+            ...window.PythonLearn.methods,
+
+        },
+        mounted() {
+            // 1. 初始化主题状态 (优先处理，因为这影响编辑器的外观)
+            const savedTheme = localStorage.getItem('theme');
+            this.isDark = savedTheme === 'dark';
+            if (this.isDark) {
+                document.body.classList.add('dark-mode');
+            }
+            this.editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), {
+                mode: "python",
+                theme: this.isDark ? 'dracula' : 'default',
+                lineNumbers: true,
+                indentUnit: 4,
+                matchBrackets: true
+            });
+            this.editor.setValue("# 在这里编写 Python 代码\nprint('Hello AI World!')");
+
+            // 2. 初始化 Pyodide
+            this.initPyodide();
+
+            // 3. 初始化 用户信息和聊天
+            const storedUsername = sessionStorage.getItem("username");
+            if (!storedUsername) {
+                this.$message.warning("请先登录");
+                location.href = "/goLogin/";
+            } else {
+                this.username = storedUsername;
+                this.avatar = this.serverUrl + sessionStorage.getItem("avatar");
+                this.fetchModels();
+            }
+        }
+    });
+    window.myApp = myApp;
+</script>
+</body>
+</html>

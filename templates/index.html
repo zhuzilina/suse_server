@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 对话助手</title>
+    <script src="../static/js/config.js"></script>
+    <script src="../static/js/vue.js"></script>
+    <script src="../static/axios/dist/axios.js"></script>
+    <link rel="stylesheet" href="../static/element-ui/lib/theme-chalk/index.css">
+    <script src="../static/element-ui/lib/index.js"></script>
+    <!-- 添加字体图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* 灰蓝色系调色板 - 冷静而可爱 */
+        :root {
+            --primary: #6C8EBF;      /* 灰蓝色 */
+            --primary-light: #8FB0E1; /* 浅灰蓝 */
+            --primary-dark: #4A6FA5;  /* 深灰蓝 */
+            --secondary: #88B6C1;    /* 青灰蓝 */
+            --accent: #B0A8D4;       /* 淡紫色 */
+            --pink: #D8B8D8;         /* 粉灰蓝 */
+            --purple: #A8A8D0;       /* 灰紫色 */
+            --background: linear-gradient(135deg, #F0F4F8 0%, #E8EEF5 100%);
+            --card-bg: rgba(248, 250, 252, 0.95);
+            --text-primary: #3A506B; /* 深灰蓝色 */
+            --text-secondary: #5D7699; /* 中灰蓝色 */
+            --glass-border: rgba(255, 255, 255, 0.5);
+            --glass-shadow: 0 8px 32px rgba(108, 142, 191, 0.12);
+            --hover-glow: 0 0 25px rgba(108, 142, 191, 0.2);
+            --card-gradient: linear-gradient(135deg, rgba(240, 245, 250, 0.95), rgba(232, 238, 245, 0.95));
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: var(--background);
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 灰蓝色系可爱图案背景 */
+        .cute-patterns {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: -1;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .cute-element {
+            position: absolute;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.05));
+            animation: float-cute 18s infinite ease-in-out;
+            opacity: 0.5;
+        }
+
+        /* 云朵图案 - 灰蓝色调 */
+        .cloud {
+            width: 45px;
+            height: 30px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50px;
+            box-shadow:
+                15px 5px 0 0 rgba(255, 255, 255, 0.8),
+                -15px 5px 0 0 rgba(255, 255, 255, 0.8);
+            opacity: 0.6;
+        }
+
+        /* 星星图案 */
+        .star {
+            width: 28px;
+            height: 28px;
+            background: var(--primary-light);
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            opacity: 0.4;
+        }
+
+        /* 水滴图案 */
+        .droplet {
+            width: 25px;
+            height: 35px;
+            background: var(--secondary);
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            opacity: 0.5;
+        }
+
+        /* 气泡图案 */
+        .bubble {
+            width: 35px;
+            height: 35px;
+            background: var(--accent);
+            border-radius: 50%;
+            opacity: 0.4;
+            position: relative;
+        }
+
+        .bubble::after {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            width: 8px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+        }
+
+        /* 月亮图案 */
+        .moon {
+            width: 32px;
+            height: 32px;
+            background: var(--primary-light);
+            border-radius: 50%;
+            box-shadow: -8px 0 0 0 var(--primary-light);
+            opacity: 0.5;
+        }
+
+        /* 雪花图案 */
+        .snowflake {
+            width: 30px;
+            height: 30px;
+            background: var(--pink);
+            clip-path: polygon(50% 0%, 61% 35%, 100% 50%, 61% 65%, 50% 100%, 39% 65%, 0% 50%, 39% 35%);
+            opacity: 0.4;
+        }
+
+        @keyframes float-cute {
+            0%, 100% {
+                transform: translateY(0) rotate(0deg) scale(1);
+                opacity: 0.4;
+            }
+            25% {
+                transform: translateY(-25px) rotate(5deg) scale(1.05);
+                opacity: 0.6;
+            }
+            50% {
+                transform: translateY(-45px) rotate(0deg) scale(1.1);
+                opacity: 0.7;
+            }
+            75% {
+                transform: translateY(-25px) rotate(-5deg) scale(1.05);
+                opacity: 0.6;
+            }
+        }
+
+        /* 流动气泡 */
+        .flowing-bubbles {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: -1;
+        }
+
+        .flow-bubble {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(108, 142, 191, 0.15);
+            animation: bubble-flow 20s infinite linear;
+            filter: blur(0.5px);
+        }
+
+        @keyframes bubble-flow {
+            0% {
+                transform: translateY(100vh) translateX(0) scale(0.7);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.4;
+            }
+            90% {
+                opacity: 0.4;
+            }
+            100% {
+                transform: translateY(-100px) translateX(50px) scale(1.2);
+                opacity: 0;
+            }
+        }
+
+        #app {
+            width: 100%;
+            max-width: 520px;
+        }
+
+        .main-card {
+            background: var(--card-bg);
+            border-radius: 30px;
+            padding: 55px 45px;
+            box-shadow: var(--glass-shadow);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.5s ease, box-shadow 0.5s ease;
+        }
+
+        .main-card:hover {
+            box-shadow: var(--glass-shadow), var(--hover-glow);
+            transform: translateY(-5px);
+        }
+
+        /* 灰蓝色渐变边框 */
+        .main-card::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: linear-gradient(45deg, var(--primary), var(--secondary), var(--accent));
+            border-radius: 32px;
+            z-index: -1;
+            opacity: 0.15;
+            animation: blue-gradient 5s ease infinite alternate;
+        }
+
+        @keyframes blue-gradient {
+            0% { filter: hue-rotate(0deg); opacity: 0.12; }
+            100% { filter: hue-rotate(20deg); opacity: 0.18; }
+        }
+
+        /* 内部装饰 */
+        .card-decoration {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .decoration-corner {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+        }
+
+        .corner-tl {
+            top: -30px;
+            left: -30px;
+            background: radial-gradient(circle, var(--secondary) 0%, transparent 70%);
+            opacity: 0.08;
+        }
+
+        .corner-br {
+            bottom: -30px;
+            right: -30px;
+            background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+            opacity: 0.08;
+        }
+
+        .header-section {
+            text-align: center;
+            margin-bottom: 55px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .logo-wrapper {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 35px;
+        }
+
+        .logo-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 50%;
+            animation: blue-pulse 4s infinite ease-in-out;
+            box-shadow: 0 12px 35px rgba(108, 142, 191, 0.2);
+        }
+
+        @keyframes blue-pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.9; }
+        }
+
+        .logo-icon {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 50px;
+            color: white;
+            z-index: 2;
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
+        }
+
+        .logo-icon::after {
+            content: '';
+            position: absolute;
+            width: 80%;
+            height: 80%;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.3), transparent 70%);
+            z-index: -1;
+        }
+
+        .title {
+            font-size: 36px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-dark), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 12px;
+            letter-spacing: -0.5px;
+            text-shadow: 0 2px 10px rgba(74, 111, 165, 0.15);
+            position: relative;
+            display: inline-block;
+        }
+
+        .title::after {
+            content: '💙';
+            position: absolute;
+            top: -10px;
+            right: -30px;
+            font-size: 22px;
+            animation: sparkle-blue 3s infinite;
+        }
+
+        @keyframes sparkle-blue {
+            0%, 100% { opacity: 0.7; transform: scale(1) rotate(0deg); }
+            50% { opacity: 1; transform: scale(1.2) rotate(10deg); }
+        }
+
+        .subtitle {
+            font-size: 17px;
+            color: var(--text-secondary);
+            font-weight: 400;
+            margin-bottom: 30px;
+            line-height: 1.7;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .mode-tag {
+            display: inline-block;
+            padding: 10px 24px;
+            background: rgba(240, 245, 250, 0.85);
+            backdrop-filter: blur(5px);
+            border-radius: 25px;
+            color: var(--primary-dark);
+            font-size: 14px;
+            font-weight: 500;
+            border: 1px solid rgba(108, 142, 191, 0.2);
+            box-shadow: 0 5px 20px rgba(108, 142, 191, 0.1);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .mode-tag:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(108, 142, 191, 0.15);
+        }
+
+        .mode-tag::before {
+            content: '🐳';
+            position: absolute;
+            left: -20px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 16px;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .mode-tag:hover::before {
+            left: 10px;
+            opacity: 1;
+        }
+
+        .mode-tag i {
+            margin-right: 8px;
+        }
+
+        .actions-container {
+            display: grid;
+            gap: 28px;
+            margin-bottom: 45px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .action-card {
+            position: relative;
+            background: var(--card-gradient);
+            border-radius: 22px;
+            padding: 28px;
+            border: 1px solid rgba(232, 238, 245, 0.8);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            overflow: hidden;
+            backdrop-filter: blur(5px);
+        }
+
+        .action-card:hover {
+            transform: translateY(-8px);
+            background: linear-gradient(135deg, rgba(245, 250, 255, 0.95), rgba(235, 242, 250, 0.95));
+            box-shadow: 0 18px 40px rgba(108, 142, 191, 0.15);
+            border-color: rgba(108, 142, 191, 0.3);
+        }
+
+        /* 灰蓝色左侧装饰 */
+        .action-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 6px;
+            height: 100%;
+            background: linear-gradient(to bottom, var(--primary), var(--secondary));
+            border-radius: 0 6px 6px 0;
+        }
+
+        /* 悬停时的装饰 */
+        .action-card::after {
+            content: '';
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 20px;
+            height: 20px;
+            background: var(--secondary);
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            opacity: 0;
+            transform: scale(0);
+            transition: all 0.3s ease;
+        }
+
+        .action-card:hover::after {
+            opacity: 0.3;
+            transform: scale(1);
+        }
+
+        .card-content {
+            display: flex;
+            align-items: center;
+        }
+
+        .card-icon {
+            width: 65px;
+            height: 65px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 24px;
+            color: white;
+            font-size: 26px;
+            flex-shrink: 0;
+            box-shadow: 0 8px 24px rgba(108, 142, 191, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-icon::after {
+            content: '';
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 50%;
+        }
+
+        .card-text {
+            flex: 1;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+        }
+
+        .card-title i {
+            margin-left: 10px;
+            font-size: 16px;
+            color: var(--primary-dark);
+            opacity: 0;
+            transform: translateX(-10px);
+            transition: all 0.3s ease;
+        }
+
+        .action-card:hover .card-title i {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .card-desc {
+            font-size: 15px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card-arrow {
+            color: var(--primary-dark);
+            font-size: 20px;
+            opacity: 0;
+            transform: translateX(-15px);
+            transition: all 0.3s ease;
+        }
+
+        .action-card:hover .card-arrow {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* 不同卡片的颜色变化 */
+        .action-card.stream .card-icon {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        }
+
+        .action-card.nostream .card-icon {
+            background: linear-gradient(135deg, var(--secondary), #6BA5B1);
+        }
+
+        .action-card.learn .card-icon {
+            background: linear-gradient(135deg, var(--accent), #8A7FC1);
+        }
+
+        .user-profile {
+            position: absolute;
+            top: 35px;
+            right: 35px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(240, 245, 250, 0.9);
+            backdrop-filter: blur(8px);
+            padding: 12px 22px;
+            border-radius: 50px;
+            font-size: 15px;
+            color: var(--text-primary);
+            border: 1px solid rgba(108, 142, 191, 0.2);
+            box-shadow: 0 8px 25px rgba(108, 142, 191, 0.1);
+            z-index: 2;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            box-shadow: 0 4px 12px rgba(108, 142, 191, 0.2);
+        }
+
+        .footer-note {
+            text-align: center;
+            padding-top: 35px;
+            border-top: 1px solid rgba(108, 142, 191, 0.15);
+            color: var(--text-secondary);
+            font-size: 15px;
+            font-weight: 400;
+            position: relative;
+            z-index: 1;
+        }
+
+        .blue-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .whale-icon {
+            font-size: 18px;
+            animation: whale-swim 3s infinite ease-in-out;
+        }
+
+        @keyframes whale-swim {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-5px) rotate(3deg); }
+            75% { transform: translateY(-3px) rotate(-3deg); }
+        }
+
+        /* 入场动画 */
+        @keyframes blue-appear {
+            from {
+                opacity: 0;
+                transform: translateY(25px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .animate-blue {
+            animation: blue-appear 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 600px) {
+            .main-card {
+                padding: 45px 30px;
+            }
+
+            .title {
+                font-size: 32px;
+            }
+
+            .user-profile {
+                position: relative;
+                top: 0;
+                right: 0;
+                margin-bottom: 25px;
+                justify-content: center;
+                width: fit-content;
+                margin-left: auto;
+                margin-right: auto;
+            }
+
+            .card-icon {
+                width: 58px;
+                height: 58px;
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 灰蓝色系可爱图案背景 -->
+    <div class="cute-patterns" id="cutePatterns"></div>
+
+    <!-- 流动气泡 -->
+    <div class="flowing-bubbles" id="flowingBubbles"></div>
+
+    <div id="app">
+        <div class="main-card animate-blue">
+            <!-- 卡片装饰 -->
+            <div class="card-decoration">
+                <div class="decoration-corner corner-tl"></div>
+                <div class="decoration-corner corner-br"></div>
+            </div>
+
+            <!-- 用户信息 -->
+            <div class="user-profile" v-if="username">
+                <div class="user-avatar">
+                    <i class="fas fa-user"></i>
+                </div>
+                <span>[[ username ]]</span>
+            </div>
+
+            <!-- 头部区域 -->
+            <div class="header-section">
+                <div class="logo-wrapper">
+                    <div class="logo-bg"></div>
+                    <div class="logo-icon">
+                        <i class="fas fa-cloud"></i>
+                    </div>
+                </div>
+
+                <h1 class="title">Python AI 学习对话助手</h1>
+                <p class="subtitle">像海洋一样深邃，如天空一样清澈的智慧对话 🌊</p>
+
+                <span class="mode-tag">
+                    <i class="fas fa-compass"></i>
+                    选择您喜欢的对话方式
+                </span>
+            </div>
+
+            <!-- 操作卡片 -->
+            <div class="actions-container">
+                <div class="action-card stream" @click="goChatStream">
+                    <div class="card-content">
+                        <div class="card-icon">
+                            <i class="fas fa-water"></i>
+                        </div>
+                        <div class="card-text">
+                            <div class="card-title">
+                                流式对话
+                                <i class="fas fa-long-arrow-alt-right"></i>
+                            </div>
+                            <div class="card-desc">文字如溪流般缓缓流淌，实时交互的清新体验 💧</div>
+                        </div>
+                        <i class="fas fa-chevron-right card-arrow"></i>
+                    </div>
+                </div>
+
+                <div class="action-card nostream" @click="goChatNoStream">
+                    <div class="card-content">
+                        <div class="card-icon">
+                            <i class="fas fa-snowflake"></i>
+                        </div>
+                        <div class="card-text">
+                            <div class="card-title">
+                                非流式对话
+                                <i class="fas fa-long-arrow-alt-right"></i>
+                            </div>
+                            <div class="card-desc">像雪花一样完整呈现，精致而清晰的交流 ❄️</div>
+                        </div>
+                        <i class="fas fa-chevron-right card-arrow"></i>
+                    </div>
+                </div>
+
+                <div class="action-card learn" @click="goPythonLearn">
+                    <div class="card-content">
+                        <div class="card-icon">
+                            <i class="fas fa-moon"></i>
+                        </div>
+                        <div class="card-text">
+                            <div class="card-title">
+                                灵码学习
+                                <i class="fas fa-long-arrow-alt-right"></i>
+                            </div>
+                            <div class="card-desc">在代码的星空下探索，开启智慧学习之旅 🌙</div>
+                        </div>
+                        <i class="fas fa-chevron-right card-arrow"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 页脚 -->
+            <div class="footer-note">
+                <div class="blue-status">
+                    <span class="whale-icon">🐋</span>
+                    <span>服务如深海般稳定运行 · 随时准备为您带来灵感</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let myApp = new Vue({
+            el: "#app",
+            delimiters: ['[[', ']]'],
+
+            data() {
+                return {
+                    serverUrl: window.GLOBAL_CONFIG.serverUrl,
+                    username: ''
+                }
+            },
+
+            methods: {
+                goChatStream(){
+                    sessionStorage.setItem('isStream','true');
+                    location.href = this.serverUrl + 'goChat/';
+                },
+                goChatNoStream(){
+                    sessionStorage.setItem('isStream','false');
+                    location.href = this.serverUrl + 'goChat/';
+                },
+                goPythonLearn(){
+                    location.href = this.serverUrl + 'goPythonLearn/';
+                },
+
+                // 创建灰蓝色系可爱图案
+                createCutePatterns() {
+                    const container = document.getElementById('cutePatterns');
+                    const patterns = ['cloud', 'star', 'droplet', 'bubble', 'moon', 'snowflake'];
+
+                    // 创建图案
+                    for (let i = 0; i < 28; i++) {
+                        const pattern = document.createElement('div');
+                        const patternType = patterns[Math.floor(Math.random() * patterns.length)];
+                        pattern.className = `cute-element ${patternType}`;
+
+                        // 随机位置和大小
+                        const size = Math.random() * 25 + 20;
+                        const posX = Math.random() * 100;
+                        const posY = Math.random() * 100;
+                        const delay = Math.random() * 18;
+                        const duration = Math.random() * 12 + 18;
+
+                        pattern.style.width = `${size}px`;
+                        pattern.style.height = `${size}px`;
+                        pattern.style.left = `${posX}%`;
+                        pattern.style.top = `${posY}%`;
+                        pattern.style.animationDelay = `${delay}s`;
+                        pattern.style.animationDuration = `${duration}s`;
+
+                        // 灰蓝色系颜色
+                        const colors = {
+                            'cloud': 'rgba(255, 255, 255, 0.6)',
+                            'star': 'rgba(143, 176, 225, 0.4)',
+                            'droplet': 'rgba(136, 182, 193, 0.5)',
+                            'bubble': 'rgba(176, 168, 212, 0.4)',
+                            'moon': 'rgba(143, 176, 225, 0.5)',
+                            'snowflake': 'rgba(216, 184, 216, 0.4)'
+                        };
+
+                        pattern.style.backgroundColor = colors[patternType];
+
+                        container.appendChild(pattern);
+                    }
+                },
+
+                // 创建流动气泡
+                createFlowingBubbles() {
+                    const container = document.getElementById('flowingBubbles');
+
+                    for (let i = 0; i < 35; i++) {
+                        const bubble = document.createElement('div');
+                        bubble.className = 'flow-bubble';
+
+                        // 随机位置和动画
+                        const posX = Math.random() * 100;
+                        const delay = Math.random() * 20;
+                        const duration = Math.random() * 15 + 15;
+                        const size = Math.random() * 6 + 4;
+
+                        bubble.style.left = `${posX}%`;
+                        bubble.style.animationDelay = `${delay}s`;
+                        bubble.style.animationDuration = `${duration}s`;
+                        bubble.style.width = `${size}px`;
+                        bubble.style.height = `${size}px`;
+
+                        // 随机灰蓝色
+                        const colors = [
+                            'rgba(108, 142, 191, 0.15)',
+                            'rgba(136, 182, 193, 0.12)',
+                            'rgba(176, 168, 212, 0.1)',
+                            'rgba(143, 176, 225, 0.18)'
+                        ];
+                        const color = colors[Math.floor(Math.random() * colors.length)];
+                        bubble.style.backgroundColor = color;
+
+                        container.appendChild(bubble);
+                    }
+                }
+            },
+
+            mounted() {
+                // 创建灰蓝色系背景元素
+                this.createCutePatterns();
+                this.createFlowingBubbles();
+
+                // 获取用户名
+                const storedUsername = sessionStorage.getItem("username");
+
+                if (storedUsername) {
+                    this.username = storedUsername;
+                } else {
+                    // 清新的登录提示
+                    this.$notify({
+                        title: '需要登录',
+                        message: '请先登录以享受智慧对话',
+                        type: 'warning',
+                        duration: 2000,
+                        offset: 40,
+                        customClass: 'login-notify'
+                    });
+
+                    setTimeout(() => {
+                        location.href = "goLogin/";
+                    }, 1500);
+                }
+
+                // 清新的欢迎提示
+                setTimeout(() => {
+                    this.$message({
+                        message: '🌊 欢迎来到智慧的AI对话世界',
+                        type: 'success',
+                        duration: 2000,
+                        customClass: 'welcome-message'
+                    });
+                }, 500);
+
+                // 添加卡片悬停效果
+                const cards = document.querySelectorAll('.action-card');
+                cards.forEach(card => {
+                    card.addEventListener('mouseenter', () => {
+                        card.style.transform = 'translateY(-8px) scale(1.02)';
+
+                        // 添加蓝色小气泡效果
+                        const bubble = document.createElement('div');
+                        bubble.style.position = 'absolute';
+                        bubble.style.top = '10px';
+                        bubble.style.right = '10px';
+                        bubble.style.width = '20px';
+                        bubble.style.height = '20px';
+                        bubble.style.background = 'var(--secondary)';
+                        bubble.style.borderRadius = '50%';
+                        bubble.style.opacity = '0';
+                        bubble.style.animation = 'sparkle-blue 0.5s ease-out';
+
+                        card.appendChild(bubble);
+
+                        setTimeout(() => {
+                            if (card.contains(bubble)) {
+                                card.removeChild(bubble);
+                            }
+                        }, 500);
+                    });
+
+                    card.addEventListener('mouseleave', () => {
+                        card.style.transform = 'translateY(0) scale(1)';
+                    });
+                });
+
+                // 随机改变图案的透明度
+                setInterval(() => {
+                    const patterns = document.querySelectorAll('.cute-element');
+                    patterns.forEach(pattern => {
+                        if (Math.random() > 0.7) {
+                            pattern.style.opacity = Math.random() * 0.3 + 0.4;
+                        }
+                    });
+                }, 1500);
+
+                // 随机改变气泡的透明度
+                setInterval(() => {
+                    const bubbles = document.querySelectorAll('.flow-bubble');
+                    bubbles.forEach(bubble => {
+                        if (Math.random() > 0.8) {
+                            bubble.style.opacity = Math.random() * 0.2 + 0.1;
+                        }
+                    });
+                }, 1200);
+            }
+        });
+    </script>
+</body>
+</html>
