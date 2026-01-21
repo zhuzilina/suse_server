@@ -200,8 +200,37 @@
         </el-row>
     </div>
 
-    <el-dialog title="修改头像" :visible.sync="changeAvatarDialogVisible" width="300px" append-to-body>
-        </el-dialog>
+    <input
+        type="file"
+        ref="avatarInput"
+        style="display: none;"
+        accept="image/*"
+        @change="handleChangeAvatar"
+    >
+
+    <el-dialog
+        title="用户信息"
+        :visible.sync="changeAvatarDialogVisible"
+        width="350px"
+        center>
+        <div style="text-align: center;">
+            <el-avatar :size="120" :src="chooseAvatar || avatar" style="border: 2px solid #409EFF"></el-avatar>
+
+            <div style="margin-top: 20px;">
+                <p style="font-weight: bold; font-size: 16px; margin-bottom: 5px;">[[ username ]]</p>
+                <p style="color: #999; font-size: 13px;">点击下方按钮更换新头像</p>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <el-button type="primary" size="medium" icon="el-icon-picture" @click="triggerSelectFile">选择新图片</el-button>
+            </div>
+        </div>
+
+        <span slot="footer" class="dialog-footer">
+            <el-button size="small" @click="closeAvatarDialog">取 消</el-button>
+            <el-button size="small" type="success" :disabled="!selectedFile" @click="updateAvatar">保存修改</el-button>
+        </span>
+    </el-dialog>
     <el-dialog
         title="绘图结果"
         :visible.sync="plotVisible"
